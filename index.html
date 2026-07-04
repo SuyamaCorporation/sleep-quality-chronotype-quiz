@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>睡眠タイプ クロノタイプ診断クイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .option-btn { transition: all 0.2s; }
+  .option-btn.selected { border-color: #818cf8; background: rgba(99,102,241,0.2); }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .result-card { animation: fadeIn 0.5s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(15px)} to{opacity:1;transform:translateY(0)} }
+  .timeline-dot { width:14px; height:14px; border-radius:50%; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+<div class="max-w-2xl mx-auto p-4">
+
+  <!-- Start Screen -->
+  <div id="startScreen" class="screen active text-center py-10">
+    <div class="text-6xl mb-4">🦁🐻🐺🐬</div>
+    <h1 class="text-2xl font-bold text-indigo-400 mb-2">クロノタイプ 睡眠診断</h1>
+    <p class="text-gray-400 text-sm mb-6">15の質問に答えて、あなたの睡眠タイプを診断しましょう。<br>誰もが生物学的な体内時計（クロノタイプ）を持っています。</p>
+    <div class="grid grid-cols-2 gap-3 mb-6 text-left">
+      <div class="bg-yellow-900/30 rounded-xl p-3 border border-yellow-700/40">
+        <div class="text-2xl mb-1">🦁</div>
+        <div class="font-semibold text-yellow-300 text-sm">ライオン型</div>
+        <div class="text-xs text-gray-400">早起き・朝型。高い生産性</div>
+      </div>
+      <div class="bg-blue-900/30 rounded-xl p-3 border border-blue-700/40">
+        <div class="text-2xl mb-1">🐻</div>
+        <div class="font-semibold text-blue-300 text-sm">クマ型</div>
+        <div class="text-xs text-gray-400">太陽に合わせる標準タイプ</div>
+      </div>
+      <div class="bg-purple-900/30 rounded-xl p-3 border border-purple-700/40">
+        <div class="text-2xl mb-1">🐺</div>
+        <div class="font-semibold text-purple-300 text-sm">オオカミ型</div>
+        <div class="text-xs text-gray-400">夜型。夜に最も活発になる</div>
+      </div>
+      <div class="bg-green-900/30 rounded-xl p-3 border border-green-700/40">
+        <div class="text-2xl mb-1">🐬</div>
+        <div class="font-semibold text-green-300 text-sm">イルカ型</div>
+        <div class="text-xs text-gray-400">浅眠・不眠傾向。高知性派</div>
+      </div>
+    </div>
+    <button id="startBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-8 rounded-xl text-lg transition" aria-label="診断を開始">診断スタート →</button>
+    <div id="savedResultNotice" class="mt-4 text-sm text-gray-500 hidden">
+      <button id="showSavedBtn" class="text-indigo-400 hover:text-indigo-300 underline">前回の診断結果を見る</button>
+    </div>
+  </div>
+
+  <!-- Quiz Screen -->
+  <div id="quizScreen" class="screen">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-indigo-400 font-semibold text-sm">クロノタイプ診断</h2>
+      <span class="text-xs text-gray-400" id="qProgress">1 / 15</span>
+    </div>
+    <div class="w-full bg-gray-800 rounded-full h-2 mb-6">
+      <div class="bg-indigo-500 h-2 rounded-full transition-all duration-300" id="qProgressBar" style="width:6.67%"></div>
+    </div>
+    <div id="questionContainer"></div>
+    <div class="flex justify-between mt-6">
+      <button id="prevQBtn" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm disabled:opacity-40" aria-label="前の質問">← 戻る</button>
+      <button id="nextQBtn" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg text-sm disabled:opacity-40" aria-label="次の質問">次へ →</button>
+    </div>
+  </div>
+
+  <!-- Result Screen -->
+  <div id="resultScreen" class="screen">
+    <div id="resultContent" class="result-card"></div>
+    <div class="flex gap-3 mt-4">
+      <button id="retakeBtn" class="flex-1 bg-gray-700 hover:bg-gray-600 py-2 rounded-xl text-sm" aria-label="もう一度診断">もう一度診断する</button>
+      <button id="saveResultBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-500 py-2 rounded-xl text-sm" aria-label="結果を保存">💾 結果を保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  {q:"自然に目が覚める時間は？（目覚まし不使用の場合）",opts:[{t:"5時〜6時",s:{L:3,B:1,W:0,D:1}},{t:"6時〜7時",s:{L:2,B:2,W:0,D:1}},{t:"7時〜9時",s:{L:0,B:3,W:1,D:1}},{t:"9時以降",s:{L:0,B:1,W:3,D:2}}]},
+  {q:"最も眠くなる時間帯は？",opts:[{t:"20時〜22時",s:{L:3,B:1,W:0,D:0}},{t:"22時〜24時",s:{L:1,B:2,W:1,D:1}},{t:"0時〜2時",s:{L:0,B:1,W:3,D:1}},{t:"特定の時間がない（不規則）",s:{L:0,B:0,W:1,D:3}}]},
+  {q:"午前中のパフォーマンスは？",opts:[{t:"非常に高い（朝が最高）",s:{L:3,B:2,W:0,D:0}},{t:"まあまあ良い",s:{L:1,B:3,W:0,D:1}},{t:"あまり良くない",s:{L:0,B:1,W:2,D:2}},{t:"ほとんど機能しない",s:{L:0,B:0,W:3,D:2}}]},
+  {q:"深夜0時以降も活動的でいられますか？",opts:[{t:"まず無理",s:{L:3,B:2,W:0,D:0}},{t:"できるが翌日がつらい",s:{L:1,B:2,W:1,D:1}},{t:"比較的平気",s:{L:0,B:0,W:3,D:1}},{t:"むしろ深夜に集中できる",s:{L:0,B:0,W:3,D:2}}]},
+  {q:"休日の起床時間は平日と比べてどうですか？",opts:[{t:"ほぼ同じ（1時間以内）",s:{L:3,B:2,W:0,D:1}},{t:"1〜2時間遅い",s:{L:1,B:2,W:1,D:1}},{t:"2〜3時間遅い",s:{L:0,B:1,W:2,D:1}},{t:"3時間以上遅い",s:{L:0,B:0,W:3,D:2}}]},
+  {q:"昼食後（14時頃）の眠気は？",opts:[{t:"ほとんど眠くならない",s:{L:2,B:0,W:1,D:2}},{t:"少し眠い",s:{L:1,B:2,W:1,D:1}},{t:"かなり眠い",s:{L:0,B:2,W:2,D:0}},{t:"仮眠しないと無理",s:{L:0,B:1,W:2,D:1}}]},
+  {q:"朝食を食べる習慣は？",opts:[{t:"毎日しっかり食べる",s:{L:3,B:2,W:0,D:0}},{t:"だいたい食べる",s:{L:1,B:2,W:0,D:1}},{t:"時々しか食べない",s:{L:0,B:1,W:2,D:1}},{t:"ほとんど食べない",s:{L:0,B:0,W:3,D:2}}]},
+  {q:"集中力がピークになる時間帯は？",opts:[{t:"早朝〜午前中（6〜11時）",s:{L:3,B:1,W:0,D:1}},{t:"午前中〜昼（9〜13時）",s:{L:1,B:3,W:0,D:1}},{t:"夕方〜夜（17〜22時）",s:{L:0,B:0,W:3,D:1}},{t:"深夜（22時〜）",s:{L:0,B:0,W:2,D:3}}]},
+  {q:"睡眠の質はどうですか？",opts:[{t:"ほぼ毎晩よく眠れる",s:{L:2,B:3,W:1,D:0}},{t:"たまに眠れない夜がある",s:{L:1,B:1,W:1,D:1}},{t:"週に何度か睡眠が浅い",s:{L:0,B:0,W:1,D:2}},{t:"なかなかよく眠れない",s:{L:0,B:0,W:1,D:3}}]},
+  {q:"朝、目覚ましが鳴る前に自然に目が覚めることは？",opts:[{t:"よくある",s:{L:3,B:1,W:0,D:1}},{t:"たまにある",s:{L:1,B:2,W:0,D:1}},{t:"ほとんどない",s:{L:0,B:1,W:2,D:1}},{t:"まったくない（むしろ気絶してる）",s:{L:0,B:0,W:3,D:2}}]},
+  {q:"運動や激しい活動に最適な時間帯は？",opts:[{t:"早朝（6〜8時）",s:{L:3,B:1,W:0,D:0}},{t:"午前中（8〜11時）",s:{L:2,B:2,W:0,D:1}},{t:"夕方〜夜（17〜21時）",s:{L:0,B:1,W:3,D:1}},{t:"特にこだわりない",s:{L:0,B:2,W:1,D:2}}]},
+  {q:"週末の夜更かし後、月曜朝の気分は？",opts:[{t:"そもそも夜更かしをしない",s:{L:3,B:1,W:0,D:0}},{t:"少しつらいが回復が早い",s:{L:1,B:2,W:0,D:1}},{t:"かなりつらい",s:{L:0,B:1,W:2,D:1}},{t:"一日中ダメージが残る",s:{L:0,B:0,W:2,D:3}}]},
+  {q:"創造的なアイデアが浮かびやすい時間は？",opts:[{t:"朝シャワー後など早朝",s:{L:3,B:1,W:0,D:0}},{t:"午前中のコーヒータイム",s:{L:1,B:2,W:0,D:1}},{t:"夕食後のリラックスタイム",s:{L:0,B:1,W:2,D:1}},{t:"深夜の静かな時間",s:{L:0,B:0,W:2,D:3}}]},
+  {q:"旅行などで時差がある地域に行ったとき、どのくらいで適応しますか？",opts:[{t:"1〜2日で完全適応",s:{L:2,B:2,W:0,D:0}},{t:"3〜4日かかる",s:{L:1,B:1,W:1,D:1}},{t:"1週間近くかかる",s:{L:0,B:0,W:2,D:2}},{t:"いつまでもおかしい",s:{L:0,B:0,W:1,D:3}}]},
+  {q:"就寝直前の気分は？",opts:[{t:"眠くてすぐ寝られる",s:{L:2,B:2,W:0,D:0}},{t:"リラックスして穏やか",s:{L:1,B:2,W:1,D:0}},{t:"まだ目が覚えている",s:{L:0,B:0,W:3,D:1}},{t:"なかなか眠れない（脳が活発）",s:{L:0,B:0,W:1,D:3}}]},
+];
+
+const TYPES = {
+  L: {
+    name:'ライオン型', emoji:'🦁', color:'yellow',
+    tailwind:{bg:'bg-yellow-900/30',border:'border-yellow-600',text:'text-yellow-300',badge:'bg-yellow-800 text-yellow-200'},
+    desc:'あなたは典型的な朝型人間です。早起きが得意で、午前中に最高のパフォーマンスを発揮します。計画性が高く、目標志向の傾向があります。',
+    wakeTime:'5:30〜6:30',
+    bedTime:'21:30〜22:30',
+    peakFocus:'6:00〜12:00',
+    mealTiming:['朝食: 6:00〜7:00（しっかり）','昼食: 12:00〜13:00','夕食: 18:00〜19:00（早めが理想）'],
+    tips:['夕方以降の重要な会議を避ける','夜の誘いには無理に付き合わない','午後の仮眠（10〜20分）で午後の活力維持'],
+    socialJetlag: '少ない（社会時間と一致しやすい）',
+  },
+  B: {
+    name:'クマ型', emoji:'🐻', color:'blue',
+    tailwind:{bg:'bg-blue-900/30',border:'border-blue-600',text:'text-blue-300',badge:'bg-blue-800 text-blue-200'},
+    desc:'最も一般的なタイプです。太陽の動きに合わせた体内時計を持ち、社会の標準的なスケジュールに馴染みやすいです。バランスが取れています。',
+    wakeTime:'7:00〜8:00',
+    bedTime:'23:00〜0:00',
+    peakFocus:'9:00〜14:00',
+    mealTiming:['朝食: 7:00〜8:00','昼食: 12:00〜13:00','夕食: 19:00〜20:00'],
+    tips:['午後14〜16時のスランプ時間に軽作業を割り当て','7〜8時間の睡眠確保が最重要','週末の寝だめは2時間以内に'],
+    socialJetlag: '普通（社会時間とほぼ一致）',
+  },
+  W: {
+    name:'オオカミ型', emoji:'🐺', color:'purple',
+    tailwind:{bg:'bg-purple-900/30',border:'border-purple-600',text:'text-purple-300',badge:'bg-purple-800 text-purple-200'},
+    desc:'夜型の創造的なタイプです。夕方から夜にかけて覚醒度が高まります。芸術家や起業家に多いとされます。朝の社会システムとのズレに注意。',
+    wakeTime:'8:00〜9:30',
+    bedTime:'0:00〜1:30',
+    peakFocus:'17:00〜22:00',
+    mealTiming:['朝食: 9:00〜10:00（軽め）','昼食: 13:00〜14:00','夕食: 20:00〜21:00'],
+    tips:['起床後2〜3時間は創造的作業を避ける','夕方の自然光で体内時計を調整','朝の習慣化（コーヒー＋軽運動）で覚醒促進'],
+    socialJetlag: '大きい（注意が必要）',
+  },
+  D: {
+    name:'イルカ型', emoji:'🐬', color:'green',
+    tailwind:{bg:'bg-green-900/30',border:'border-green-600',text:'text-green-300',badge:'bg-green-800 text-green-200'},
+    desc:'睡眠が浅く、不眠や中途覚醒の傾向があります。神経質で高い知性を持つタイプが多いです。睡眠の質の改善が最大の課題です。',
+    wakeTime:'6:30〜7:30（不規則）',
+    bedTime:'23:30〜0:30',
+    peakFocus:'20:00〜22:00（深夜も）',
+    mealTiming:['朝食: できれば7:00〜8:00（食欲なくても少量）','昼食: 12:00〜13:00','夕食: 18:00〜19:00（早めが睡眠に良い）'],
+    tips:['就寝1時間前から強い光・スマホを避ける','毎日同じ時間に起床（週末も）','運動は就寝4時間前までに完了'],
+    socialJetlag: '不規則（改善が重要）',
+  },
+};
+
+let answers = new Array(QUESTIONS.length).fill(null);
+let currentQ = 0;
+
+function renderQuestion() {
+  const q = QUESTIONS[currentQ];
+  document.getElementById('qProgress').textContent = `${currentQ+1} / ${QUESTIONS.length}`;
+  document.getElementById('qProgressBar').style.width = `${(currentQ+1)/QUESTIONS.length*100}%`;
+  document.getElementById('prevQBtn').disabled = currentQ === 0;
+  document.getElementById('nextQBtn').textContent = currentQ === QUESTIONS.length - 1 ? '結果を見る →' : '次へ →';
+
+  document.getElementById('questionContainer').innerHTML = `
+    <div>
+      <h3 class="text-base font-semibold text-white mb-4">${currentQ+1}. ${q.q}</h3>
+      <div class="space-y-2">
+        ${q.opts.map((opt, i) => `
+          <button class="option-btn w-full text-left px-4 py-3 rounded-xl border text-sm transition
+            ${answers[currentQ] === i ? 'border-indigo-500 bg-indigo-900/30 text-white' : 'border-gray-700 bg-gray-800 text-gray-300 hover:border-gray-500'}
+            " data-idx="${i}" aria-pressed="${answers[currentQ] === i}">
+            ${opt.t}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  document.querySelectorAll('.option-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      answers[currentQ] = parseInt(btn.dataset.idx);
+      document.querySelectorAll('.option-btn').forEach(b => {
+        const sel = parseInt(b.dataset.idx) === answers[currentQ];
+        b.className = `option-btn w-full text-left px-4 py-3 rounded-xl border text-sm transition ${sel ? 'border-indigo-500 bg-indigo-900/30 text-white' : 'border-gray-700 bg-gray-800 text-gray-300 hover:border-gray-500'}`;
+        b.setAttribute('aria-pressed', String(sel));
+      });
+    });
+  });
+}
+
+function calcResult() {
+  const scores = {L:0, B:0, W:0, D:0};
+  answers.forEach((ans, qi) => {
+    if (ans === null) return;
+    const opts = QUESTIONS[qi].opts;
+    if (opts[ans]) {
+      Object.keys(opts[ans].s).forEach(k => { scores[k] += opts[ans].s[k]; });
+    }
+  });
+  const type = Object.entries(scores).sort((a,b)=>b[1]-a[1])[0][0];
+  // Social jetlag score
+  const weekendDelay = answers[4]; // q index 4 = 休日起床時間ズレ
+  const jetlagScore = weekendDelay !== null ? weekendDelay : 1;
+  return { type, scores, jetlagScore };
+}
+
+function showResult({ type, scores, jetlagScore }) {
+  const t = TYPES[type];
+  const maxScore = Math.max(...Object.values(scores));
+  const totalQuestions = answers.filter(a=>a!==null).length;
+
+  document.getElementById('resultContent').innerHTML = `
+    <div class="${t.tailwind.bg} rounded-2xl p-5 border ${t.tailwind.border} mb-4">
+      <div class="text-center mb-4">
+        <div class="text-6xl mb-2">${t.emoji}</div>
+        <h2 class="text-2xl font-bold ${t.tailwind.text}">${t.name}</h2>
+        <p class="text-gray-300 text-sm mt-2">${t.desc}</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="bg-black/20 rounded-xl p-3">
+          <div class="text-xs text-gray-400 mb-1">理想の起床時刻</div>
+          <div class="font-bold ${t.tailwind.text}">${t.wakeTime}</div>
+        </div>
+        <div class="bg-black/20 rounded-xl p-3">
+          <div class="text-xs text-gray-400 mb-1">理想の就寝時刻</div>
+          <div class="font-bold ${t.tailwind.text}">${t.bedTime}</div>
+        </div>
+        <div class="bg-black/20 rounded-xl p-3">
+          <div class="text-xs text-gray-400 mb-1">ピーク集中時間</div>
+          <div class="font-bold ${t.tailwind.text}">${t.peakFocus}</div>
+        </div>
+        <div class="bg-black/20 rounded-xl p-3">
+          <div class="text-xs text-gray-400 mb-1">社会的時差ぼけ</div>
+          <div class="font-bold text-xs ${jetlagScore <= 1 ? 'text-green-400' : jetlagScore <= 2 ? 'text-yellow-400' : 'text-red-400'}">${['少ない','やや注意','要注意','大きい'][Math.min(jetlagScore,3)]}</div>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <div class="text-xs text-gray-400 mb-2">タイプスコア分布</div>
+        ${Object.entries(scores).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-sm w-10">${TYPES[k].emoji}</span>
+            <div class="flex-1 bg-gray-700 rounded-full h-2">
+              <div class="h-2 rounded-full ${k===type?'bg-indigo-400':'bg-gray-500'}" style="width:${maxScore>0?v/maxScore*100:0}%"></div>
+            </div>
+            <span class="text-xs text-gray-400 w-6">${v}</span>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="mb-3">
+        <div class="text-xs text-gray-400 mb-1">推奨食事タイミング</div>
+        ${t.mealTiming.map(m => `<div class="text-xs ${t.tailwind.text} mb-0.5">• ${m}</div>`).join('')}
+      </div>
+
+      <div>
+        <div class="text-xs text-gray-400 mb-1">最適化のヒント</div>
+        ${t.tips.map(tip => `<div class="text-xs text-gray-300 mb-0.5">• ${tip}</div>`).join('')}
+      </div>
+    </div>
+  `;
+  showScreen('result');
+}
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(name + 'Screen').classList.add('active');
+}
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  currentQ = 0;
+  answers = new Array(QUESTIONS.length).fill(null);
+  renderQuestion();
+  showScreen('quiz');
+});
+
+document.getElementById('nextQBtn').addEventListener('click', () => {
+  if (answers[currentQ] === null) { alert('回答を選択してください'); return; }
+  if (currentQ < QUESTIONS.length - 1) {
+    currentQ++;
+    renderQuestion();
+  } else {
+    const result = calcResult();
+    showResult(result);
+    // Auto-save
+    localStorage.setItem('chronoResult', JSON.stringify({...result, date: new Date().toLocaleDateString('ja')}));
+  }
+});
+
+document.getElementById('prevQBtn').addEventListener('click', () => {
+  if (currentQ > 0) { currentQ--; renderQuestion(); }
+});
+
+document.getElementById('retakeBtn').addEventListener('click', () => { showScreen('start'); });
+document.getElementById('saveResultBtn').addEventListener('click', () => {
+  const result = calcResult();
+  localStorage.setItem('chronoResult', JSON.stringify({...result, date: new Date().toLocaleDateString('ja')}));
+  alert('結果を保存しました！');
+});
+
+// Check saved result
+const saved = localStorage.getItem('chronoResult');
+if (saved) {
+  document.getElementById('savedResultNotice').classList.remove('hidden');
+  document.getElementById('showSavedBtn').addEventListener('click', () => {
+    const r = JSON.parse(saved);
+    showResult(r);
+  });
+}
+</script>
+</body>
+</html>
